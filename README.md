@@ -33,8 +33,8 @@ For Cloudflare Pages Functions locally, use Wrangler with a `.dev.vars` file con
 
 ## Authorized playback
 
-Playback uses the authorized VidCore iframe templates in `streams.json` for movies and TV episodes. Additional sources may be added only when you are authorized to embed or stream them. Supported source types are direct video URLs, HLS (`type: "hls"`) and authorized iframe embeds (`mode: "iframe"`). Rapiflix does not inject its own advertising, trigger popup windows, or open a second tab when the user presses Play.
+Playback uses the authorized VidCore iframe templates in `streams.json` for movies and TV episodes. Additional sources may be added only when you are authorized to embed or stream them. Supported source types are direct video URLs, HLS (`type: "hls"`) and authorized iframe embeds (`mode: "iframe"`). Rapiflix does not inject its own advertising. The VidCore iframe is browser-sandboxed to block provider popups, new tabs, and top-level redirects while retaining scripts, same-origin storage semantics, forms, presentation, pointer-lock, orientation-lock, and modal features needed by the player.
 
-Because VidCore is cross-origin, Rapiflix cannot inspect, remove, or guarantee the absence of advertising or popup behavior generated inside VidCore's own iframe. That provider-controlled behavior must be disabled or covered by the VidCore authorization/configuration itself.
+Because VidCore is cross-origin, Rapiflix cannot inspect its document directly. The browser sandbox blocks popup windows and top-level navigation, including those attempted by nested frames. A provider can detect sandboxing or require a capability that the sandbox intentionally withholds; in that case playback may fail rather than opening an advertising tab.
 
 TMDB provides metadata and watch-provider information; it does not grant movie playback rights. Rapiflix does not insert advertising into its own interface or player.

@@ -1,5 +1,5 @@
 {
-  "_notice": "VidCore playback is enabled under the site operator's authorization. Rapiflix does not inject advertising or open extra windows; any content rendered inside the cross-origin provider iframe is controlled by that provider.",
+  "_notice": "VidCore playback is enabled under the site operator's authorization. Rapiflix does not inject advertising. Its VidCore iframe is browser-sandboxed to block popups, new tabs, and top-level navigation, including attempts from nested frames.",
   "embedProviders": [
     {
       "provider": "VidCore",
