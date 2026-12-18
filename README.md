@@ -1,40 +1,54 @@
 # Rapiflix
 
-Rapiflix is a cinematic movie-discovery website for films, series and anime. This repository now uses a small route-driven vanilla frontend with no ad injection and a rights-aware playback policy.
+Rapiflix is a route-driven movie and series discovery site built with vanilla JavaScript and Cloudflare Pages Functions.
 
-## What changed
+## Experience
 
-- Replaced the previous modal-first catalogue with a new animated shell.
-- Added animated poster/backdrop gradients, ambient image movement, a custom pointer, and a detailed loading sequence.
-- Added URL-addressable title rooms at `/title/:id` with overview, rating, runtime, budget, box office, cast, trailer link and related viewing actions.
-- Added dedicated watch rooms at `/watch/:id` with a responsive VidCore iframe stage for authorized movie and TV playback.
-- Added keyboard-friendly search, theme switching, saved titles, responsive navigation and mobile layouts.
-- Kept the Cloudflare TMDB/CinePro proxy contracts and restored the authorized VidCore provider templates in `streams.json`.
+- The catalogue paints its local fallback content immediately, then enriches it with TMDB data.
+- There is no full-screen startup splash, player loading overlay, animated custom pointer, or cursor-follow effect.
+- Movie and series title pages include metadata, cast, trailers, and season/episode navigation.
+- Watch rooms use a responsive 16:9 player stage and keep Rapiflix navigation in the same tab.
+- Search, saved titles, theme switching, accent palettes, and responsive navigation remain available.
 
 ## Routes
 
-- `/` — cinematic home and trending rail
-- `/movies` — feature catalogue
-- `/series` — series catalogue
-- `/anime` — animated catalogue
-- `/search?q=...` — local catalogue search
-- `/title/:id` — complete title page
-- `/watch/:id` — responsive watch room
+- `/` — home and discovery rails
+- `/movies` — movie catalogue
+- `/series` — TV catalogue
+- `/anime` — anime catalogue
+- `/new` — recent movies and series
+- `/search?q=...` — search
+- `/title/:id` — title details
+- `/watch/:id` — movie or episode player
+
+## TMDB integration and secrets
+
+The browser calls the same-origin `/api/tmdb/*` Pages Function. That function allowlists supported TMDB paths and query parameters and adds `TMDB_API_KEY` server-side from a Cloudflare Pages secret. Do not put a TMDB key in `app.js`, HTML, or `streams.json`. For local development, use a private `.dev.vars` file with Wrangler.
+
+TMDB is a metadata and discovery provider. A TMDB ID does not grant permission to stream a movie.
+
+## Playback and popup protection
+
+`streams.json` contains the authorized VidCore movie and TV URL templates. Movie IDs are passed to `/embed/movie/{tmdb_id}`; TV episodes use `/embed/tv/{tmdb_id}/{season}/{episode}`. The frontend validates HTTPS and the VidCore hostname before creating the iframe. Per-title PeerTube mappings remain opt-in and require a real PeerTube video ID; a TMDB ID is not a PeerTube ID.
+
+The player iframe is sandboxed without `allow-popups`, `allow-popups-to-escape-sandbox`, or `allow-top-navigation`. This prevents the embedded page and nested frames from opening ordinary popup/new-tab windows or navigating the top-level Rapiflix page. The standalone `player.html` uses the same restrictions. Rapiflix itself does not inject ad scripts or open external links in new tabs.
+
+**Important limitation:** VidCore is cross-origin. Rapiflix cannot inspect or remove ad overlays that the provider renders inside its own iframe, nor can an iframe HTTP response prove that a particular title has playable media. The sandbox blocks popup/new-tab and top-level navigation attempts, but an in-frame provider overlay or navigation may still be displayed inside the player. If the sandbox prevents a provider feature it requires, that title may not play. Use a licensed, ad-free source to guarantee an entirely ad-free viewing experience.
+
+When a VidCore title cannot be played, the watch room retains a same-tab link to official viewing options rather than claiming playback was verified.
 
 ## Development
 
-The site works without a TMDB key by using a local fallback catalogue. When deployed with `TMDB_API_KEY`, the frontend enriches the catalogue and title rooms through `/api/tmdb/*`.
+Run the static site:
 
 ```bash
 python3 -m http.server 8000
 ```
 
-For Cloudflare Pages Functions locally, use Wrangler with a `.dev.vars` file containing `TMDB_API_KEY` and run `npx wrangler pages dev .`.
+For Cloudflare Pages Functions, use Wrangler with a private `.dev.vars` file and run:
 
-## Authorized playback
+```bash
+npx wrangler pages dev .
+```
 
-Playback uses the authorized VidCore iframe templates in `streams.json` for movies and TV episodes. Additional sources may be added only when you are authorized to embed or stream them. Supported source types are direct video URLs, HLS (`type: "hls"`) and authorized iframe embeds (`mode: "iframe"`). Rapiflix does not inject its own advertising. The VidCore iframe is browser-sandboxed to block provider popups, new tabs, and top-level redirects while retaining scripts, same-origin storage semantics, forms, presentation, pointer-lock, orientation-lock, and modal features needed by the player.
-
-Because VidCore is cross-origin, Rapiflix cannot inspect its document directly. The browser sandbox blocks popup windows and top-level navigation, including those attempted by nested frames. A provider can detect sandboxing or require a capability that the sandbox intentionally withholds; in that case playback may fail rather than opening an advertising tab.
-
-TMDB provides metadata and watch-provider information; it does not grant movie playback rights. Rapiflix does not insert advertising into its own interface or player.
+The repository's GitHub Actions workflow checks JavaScript syntax and runs the recovery/playback contract tests on pushes and pull requests to `main`.

@@ -94,3 +94,16 @@ html[data-theme=light]{--bg:#f4f1e9;--panel:#fffdf8;--panel-2:#ebe7dc;--text:#19
 .watch-layout{min-height:0;align-items:start}
 .player-stage{align-self:start;width:100%;height:auto;min-height:0;aspect-ratio:16/9}
 .player-stage video,.player-stage iframe{display:block;width:100%;height:100%;min-height:0;aspect-ratio:16/9}
+
+
+/* Rapiflix clean UI: native pointer, no cursor tracking or loading overlays. */
+.pointer-dot,
+.pointer-ring,
+#loader,
+.loader,
+.player-brand-loader,
+.rapiflix-loader { display: none !important; }
+
+.hero-copy:after { transform: none !important; }
+.hero-feature,
+.movie-card { transform: none !important; will-change: auto; }
