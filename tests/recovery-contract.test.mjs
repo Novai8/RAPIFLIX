@@ -22,8 +22,8 @@ test('site shell mounts the app without a splash or loading overlay', () => {
   assert.doesNotMatch(html, /id="loader"|loader-signal|loaderStatus|pointer-dot|pointer-ring/);
   assert.match(html, /paletteToggle/);
   assert.match(html, /searchSuggestions/);
-  assert.match(html, /styles\.css\?v=20261218-clean-ui-v1/);
-  assert.match(html, /app\.js\?v=20261218-clean-ui-v1/);
+  assert.match(html, /styles\.css\?v=20261218-total-redesign-v2/);
+  assert.match(html, /app\.js\?v=20261218-total-redesign-v2/);
 });
 
 test('frontend supports title, watch, catalogue, and episode routes', () => {
@@ -91,7 +91,7 @@ test('no custom cursor or mouse-tracking script remains in the app shell', () =>
   assert.doesNotMatch(html, /pointer-dot|pointer-ring|mouse-interactions\.js/);
   assert.doesNotMatch(routes, /pointermove|pointerover|pointerout|mouse-x|mouse-y|tilt-x|tilt-y/);
   assert.doesNotMatch(app, /mouse-interactions/);
-  assert.match(css, /\.pointer-dot,\s*\.pointer-ring,\s*#loader/);
+  assert.doesNotMatch(css, /pointer-dot|pointer-ring|#loader/);
 });
 
 test('initial render is called before asynchronous catalogue warm-up', () => {
@@ -159,12 +159,12 @@ test('theme, accent palette, search and saved-title controls remain available', 
   assert.match(app, /data-sort="rating"/);
 });
 
-test('responsive catalogue and player layout styles remain intact', () => {
-  assert.match(css, /scroll-snap-type:x mandatory/);
-  assert.match(css, /\.listing-page \.movie-grid\{display:grid/);
-  assert.match(css, /\.watch-layout\{min-height:0;align-items:start\}/);
-  assert.match(css, /\.player-stage video,\.player-stage iframe\{display:block;width:100%;height:100%;min-height:0;aspect-ratio:16\/9\}/);
-  assert.match(css, /@media\(max-width:620px\)/);
+test('responsive catalogue and player layout use the redesigned system', () => {
+  assert.match(css, /--accent:#d6fb52/);
+  assert.match(css, /\.movie-grid\{display:grid/);
+  assert.match(css, /\.watch-layout\{display:grid;grid-template-columns/);
+  assert.match(css, /\.player-stage iframe,\.player-stage video\{display:block;width:100%;height:100%;min-height:250px;aspect-ratio:16\/9/);
+  assert.match(css, /@media\(max-width:600px\)/);
   assert.match(css, /prefers-reduced-motion/);
 });
 
