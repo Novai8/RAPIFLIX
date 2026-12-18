@@ -172,7 +172,7 @@ test('README states player limitations instead of claiming universal playback', 
   assert.match(readme, /TMDB ID does not grant permission to stream/);
   assert.match(readme, /cannot inspect or remove ad overlays/);
   assert.match(readme, /cannot inspect or remove ad overlays/);
-  assert.match(readme, /cannot prove that a particular title has playable media/);
+  assert.match(readme, /iframe HTTP response prove that a particular title has playable media/);
 });
 
 test('health endpoint remains a JSON health check', () => {
