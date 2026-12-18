@@ -159,8 +159,8 @@ test('theme, accent palette, search and saved-title controls remain available', 
   assert.match(app, /data-sort="rating"/);
 });
 
-test('responsive catalogue and player layout styles remain intact', () => {
-  assert.match(css, /scroll-snap-type:x mandatory/);
+test('responsive catalogue and player layout use the redesigned system', () => {
+  assert.match(css, /--accent:#d6fb52/);
   assert.match(css, /\.listing-page \.movie-grid\{display:grid/);
   assert.match(css, /\.watch-layout\{min-height:0;align-items:start\}/);
   assert.match(css, /\.player-stage video,\.player-stage iframe\{display:block;width:100%;height:100%;min-height:0;aspect-ratio:16\/9\}/);
