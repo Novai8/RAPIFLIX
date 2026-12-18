@@ -72,6 +72,16 @@ test('VidCore remains the configured authorized movie and TV provider', () => {
   assert.match(streams, /https:\/\/vidcore\.org\/embed\/tv\/\{tmdb_id\}\/\{season\}\/\{episode\}/);
 });
 
+test('watch room provides a fullscreen control for embedded and native players', () => {
+  assert.match(app, /id="playerFullscreen"/);
+  assert.match(app, /function setupPlayerFullscreen\(\)/);
+  assert.match(app, /stage\.requestFullscreen/);
+  assert.match(app, /document\.exitFullscreen/);
+  assert.match(app, /fullscreen \\*; picture-in-picture/);
+  assert.match(css, /#playerStage:fullscreen/);
+  assert.match(css, /\\.player-fullscreen/);
+});
+
 test('provider iframe blocks new tabs, popups, and top-level navigation', () => {
   assert.match(app, /sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock allow-orientation-lock"/);
   assert.doesNotMatch(app, /allow-popups|allow-top-navigation/);
