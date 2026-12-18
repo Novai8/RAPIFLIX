@@ -38,10 +38,10 @@ test('frontend supports title, watch, catalogue, and episode routes', () => {
 });
 
 test('valid TMDB title IDs can be opened directly without first appearing in a catalogue', () => {
-  assert.match(app, /rawId=String\(id\?\?''\)/);
-  assert.match(app, /const candidates=preferred\?\[preferred\]:\['movie','tv'\]/);
-  assert.match(app, /api\(\x60\$\{candidate\}\/\$\{rawId\}\?language=en-US\x60\)/);
-  assert.match(app, /if\(!\/\^\[1-9\]\[0-9\]\{0,19\}\$\//);
+  assert.ok(app.includes("rawId=String(id??'')"));
+  assert.ok(app.includes("const candidates=preferred?[preferred]:['movie','tv']"));
+  assert.ok(app.includes('api(`${candidate}/${rawId}?language=en-US`)'));
+  assert.ok(app.includes("if(!/^[1-9][0-9]{0,19}$/.test(rawId))return null;"));
 });
 
 test('movie catalogue retains the 1995–2026 discovery range and pagination', () => {
