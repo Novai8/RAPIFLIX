@@ -164,7 +164,7 @@ test('responsive catalogue and player layout use the redesigned system', () => {
   assert.match(css, /\.listing-page \.movie-grid\{display:grid/);
   assert.match(css, /\.watch-layout\{min-height:0;align-items:start\}/);
   assert.match(css, /\.player-stage video,\.player-stage iframe\{display:block;width:100%;height:100%;min-height:0;aspect-ratio:16\/9\}/);
-  assert.match(css, /@media\(max-width:620px\)/);
+  assert.match(css, /@media\\(max-width:600px\\)/);
   assert.match(css, /prefers-reduced-motion/);
 });
 
