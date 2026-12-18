@@ -86,7 +86,7 @@ test('provider iframe blocks new tabs, popups, and top-level navigation', () => 
   assert.match(app, /sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock allow-orientation-lock"/);
   assert.doesNotMatch(app, /allow-popups|allow-top-navigation/);
   assert.match(app, /referrerpolicy="strict-origin-when-cross-origin"/);
-  assert.match(app, /allow="autoplay; encrypted-media; fullscreen; picture-in-picture"/);
+  assert.match(app, /allow="autoplay; encrypted-media; fullscreen \\*; picture-in-picture"/);
   assert.doesNotMatch(app, /window\.open\s*\(/);
   assert.doesNotMatch(app, /target="_blank"/);
 });
