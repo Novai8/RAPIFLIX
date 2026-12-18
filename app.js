@@ -64,10 +64,47 @@
   function listingView(page,genre=''){let items=genre&&state.categories[genre]?state.categories[genre]:state.catalog;if(genre==='anime')items=state.categories.anime||[];if(page==='series')items=state.seriesCatalog;if(page==='anime')items=state.categories.anime||[];items=[...items].sort((a,b)=>state.sortMode==='rating'?(b.rating-a.rating)||(b.year-a.year):0);let more=page==='movies'&&state.movieRangePage<state.movieRangeTotal?`<button class="primary-button load-more" data-load-more>Load more movies · page ${state.movieRangePage+1}</button>`:'';if(page==='series'&&state.seriesPage<state.seriesTotal)more=`<button class="primary-button load-more" data-load-more-series>Load more series · page ${state.seriesPage+1}</button>`;if(page==='anime'&&state.animePage<state.animeTotal)more=`<button class="primary-button load-more" data-load-more-anime>Load more anime movies · page ${state.animePage+1}</button>`;const heading=genre?genre.charAt(0).toUpperCase()+genre.slice(1):page==='movies'?'The feature reel':page==='series'?'TV series':'Anime movies';return `<section class="listing-page"><div class="page-heading"><span class="eyebrow">RAPIFLIX / ${page.toUpperCase()}</span><h1>${heading}</h1><p>${page==='movies'?'Big swings, quiet films, cult classics and the movies everyone keeps talking about.':page==='series'?'Browse television series, with more results available as you continue.':'Japanese animated feature films, kept in their own shelf.'}</p></div><div class="filter-row"><span>${items.length} titles in this cut</span><button class="filter-pill ${state.sortMode==='curated'?'active':''}" data-sort="curated">Curated view</button><button class="filter-pill ${state.sortMode==='rating'?'active':''}" data-sort="rating">Highest rated</button></div><div class="movie-grid">${items.map(card).join('')}</div>${more}</section>`}
   function newReleasesView(){const movieMore=state.newMoviesPage<state.newMoviesTotal?`<button class="primary-button load-more" data-load-more-new-movies>Load more new movies · page ${state.newMoviesPage+1}</button>`:'';const seriesMore=state.newSeriesPage<state.newSeriesTotal?`<button class="primary-button load-more" data-load-more-new-series>Load more new series · page ${state.newSeriesPage+1}</button>`:'';return `<section class="listing-page new-releases-page"><div class="page-heading"><span class="eyebrow">RAPIFLIX / JUST RELEASED</span><h1>New movies<br><em>&amp; series.</em></h1><p>Recently released films and newly aired series from the last 12 months, ordered by release date. Updated from the TMDB catalogue.</p></div><section class="new-release-shelf"><div class="rail-head"><div><span class="eyebrow">THE LATEST FILMS</span><strong>New movies</strong></div><span>${state.newMovies.length} loaded</span></div><div class="movie-grid">${state.newMovies.length?state.newMovies.map(card).join(''):'<p class="release-empty">No recent movie releases could be loaded. Try refreshing in a moment.</p>'}</div>${movieMore}</section><section class="new-release-shelf"><div class="rail-head"><div><span class="eyebrow">FRESH EPISODIC STORIES</span><strong>New series</strong></div><span>${state.newSeries.length} loaded</span></div><div class="movie-grid">${state.newSeries.length?state.newSeries.map(card).join(''):'<p class="release-empty">No recent series releases could be loaded. Try refreshing in a moment.</p>'}</div>${seriesMore}</section></section>`}
   function searchView(q){const items=state.searchResults||[];return `<section class="listing-page"><div class="page-heading"><span class="eyebrow">SEARCH / ${esc(q||'ALL TITLES')}</span><h1>${q?`Results for “${esc(q)}”`:'Find a new favourite.'}</h1><p>${items.length?`${items.length} titles surfaced from the movie and TV index.`:'Nothing matched yet. Try a title, genre, or year.'}</p></div><div class="filter-row"><span>${items.length} search results</span><button class="filter-pill ${state.sortMode==='curated'?'active':''}" data-sort="curated">Curated view</button><button class="filter-pill ${state.sortMode==='rating'?'active':''}" data-sort="rating">Highest rated</button></div><div class="movie-grid">${[...items].sort((a,b)=>state.sortMode==='rating'?(b.rating-a.rating)||(b.year-a.year):0).map(card).join('')}</div></section>`}
-  async function titleData(id,requestedType=''){const local=state.catalog.find(x=>String(x.id)===String(id))||state.seriesCatalog.find(x=>String(x.id)===String(id))||state.newMovies.find(x=>String(x.id)===String(id))||state.newSeries.find(x=>String(x.id)===String(id))||Object.values(state.categories).flat().find(x=>String(x.id)===String(id))||state.searchResults.find(x=>String(x.id)===String(id))||fallback.find(x=>String(x.id)===String(id));if(!local)return null;const type=requestedType==='tv'||(!requestedType&&local.type==='tv')?'tv':'movie';const detail=await api(`${type}/${id}?language=en-US`);const credits=await api(`${type}/${id}/credits?language=en-US`);const videos=await api(`${type}/${id}/videos?language=en-US`);const providers=await api(`${type}/${id}/watch/providers`);return {...local,type,...(detail?normalize({...detail,poster_path:detail.poster_path||local.poster,backdrop_path:detail.backdrop_path||local.backdrop},type):{}),seasons:detail?.seasons||local.seasons||[],cast:(credits?.cast||local.cast.map(name=>({name,character:'Cast'}))).slice(0,10),crew:(credits?.crew||[]).filter(x=>['Director','Writer','Screenplay'].includes(x.job)).slice(0,5),trailer:(videos?.results||[]).find(v=>v.site==='YouTube'&&(v.type==='Trailer'||v.type==='Teaser')),providers:providers?.results||{}}}
+  async function titleData(id,requestedType=''){
+    const rawId=String(id??'');
+    if(!/^[1-9][0-9]{0,19}$/.test(rawId))return null;
+    const local=state.catalog.find(x=>String(x.id)===rawId)
+      ||state.seriesCatalog.find(x=>String(x.id)===rawId)
+      ||state.newMovies.find(x=>String(x.id)===rawId)
+      ||state.newSeries.find(x=>String(x.id)===rawId)
+      ||Object.values(state.categories).flat().find(x=>String(x.id)===rawId)
+      ||state.searchResults.find(x=>String(x.id)===rawId)
+      ||fallback.find(x=>String(x.id)===rawId);
+    const preferred=requestedType==='tv'?'tv':requestedType==='movie'?'movie':local?.type;
+    const candidates=preferred?[preferred]:['movie','tv'];
+    let type=candidates[0],detail=null;
+    for(const candidate of candidates){
+      const result=await api(`${candidate}/${rawId}?language=en-US`);
+      if(result&&typeof result==='object'&&result.id){detail=result;type=candidate;break}
+    }
+    if(!detail)return local||null;
+    const [credits,videos,providers]=await Promise.all([
+      api(`${type}/${rawId}/credits?language=en-US`),
+      api(`${type}/${rawId}/videos?language=en-US`),
+      api(`${type}/${rawId}/watch/providers`)
+    ]);
+    const normalized=normalize({
+      ...detail,
+      poster_path:detail.poster_path||local?.poster,
+      backdrop_path:detail.backdrop_path||local?.backdrop
+    },type);
+    return {
+      ...(local||{}),
+      ...normalized,
+      type,
+      seasons:detail.seasons||local?.seasons||[],
+      cast:(credits?.cast||((local?.cast||[]).map(name=>({name,character:'Cast'})))).slice(0,10),
+      crew:(credits?.crew||[]).filter(x=>['Director','Writer','Screenplay'].includes(x.job)).slice(0,5),
+      trailer:(videos?.results||[]).find(v=>v.site==='YouTube'&&(v.type==='Trailer'||v.type==='Teaser')),
+      providers:providers?.results||{}
+    };
+  }
   function titleView(m){const saved=state.favorites.has(String(m.id));const cast=m.cast||[];const seasons=(m.seasons||[]).filter(s=>Number(s.season_number)>=0);return `<section class="detail-page" style="--detail-image:url('${esc(img(m.backdrop||m.poster,'original'))}')"><div class="detail-top"><a href="/" data-link>← Back to the reel</a><span>RAPIFLIX / TITLE ROOM</span></div><div class="detail-hero"><div class="detail-poster"><img src="${esc(img(m.poster,'w780'))}" alt="${esc(m.title)} poster"></div><div class="detail-copy"><span class="eyebrow">${m.type==='tv'?'SERIES':'FEATURE'} / ${m.year||'YEAR UNKNOWN'}</span><h1>${esc(m.title)}</h1><div class="meta-row"><span>★ ${m.rating?m.rating.toFixed(1):'—'}</span><span>${esc(m.runtime)}</span><span>${esc(m.genres.join(' · '))}</span></div><p>${esc(m.overview)}</p><div class="detail-actions"><a class="primary-button" href="/watch/${m.id}?type=${m.type}" data-link>▶ Watch room</a><button class="ghost-button ${saved?'saved':''}" data-save="${m.id}">${saved?'♥ Saved':'♡ Save title'}</button>${m.trailer?`<a class="ghost-button" rel="noreferrer" href="https://www.youtube-nocookie.com/embed/${m.trailer.key}">Watch trailer ↗</a>`:''}</div></div></div><div class="detail-grid"><section class="info-panel"><span class="eyebrow">THE NUMBERS</span><h2>What shaped it.</h2><div class="fact-grid"><div><small>Budget</small><strong>${money(m.budget)}</strong></div><div><small>Box office</small><strong>${money(m.boxOffice)}</strong></div><div><small>Format</small><strong>${m.type==='tv'?'Series':'Feature film'}</strong></div><div><small>Release</small><strong>${m.year||'Not reported'}</strong></div></div></section><section class="info-panel"><span class="eyebrow">THE CAST</span><h2>Faces in the frame.</h2><div class="cast-list">${cast.map((c,i)=>`<div class="cast-row"><span>${String(i+1).padStart(2,'0')}</span><strong>${esc(c.name||c)}</strong><small>${esc(c.character||'Cast')}</small></div>`).join('')}</div></section></div>${m.type==='tv'?`<section class="season-browser"><div class="season-browser-head"><span class="eyebrow">EPISODE GUIDE</span><h2>Pick up where the story goes.</h2><p>Choose a season to load its episodes, then open the selected episode in the watch room.</p></div><label class="season-select-label" for="seasonSelect">Season<select id="seasonSelect" data-series-id="${m.id}">${seasons.map(s=>`<option value="${s.season_number}">${esc(s.name||`Season ${s.season_number}`)}${s.episode_count?` · ${s.episode_count} episodes`:''}</option>`).join('')}</select></label><div id="seasonEpisodes" class="season-episodes" aria-live="polite"><p class="season-loading">Loading episode guide…</p></div></section>`:''}<section class="watch-note"><div><span class="eyebrow">VIEWING NOTE</span><h2>One room for the story.</h2><p>Rapiflix does not insert ads. Playback is available only when an authorized source is configured; otherwise we show official viewing options instead of pretending a catalogue card is a free stream.</p></div><a class="primary-button" href="/watch/${m.id}?type=${m.type}" data-link>Open watch room ↗</a></section></section>`}
   async function setupSeasonBrowser(m){const select=$('#seasonSelect'),container=$('#seasonEpisodes');if(!select||!container)return;const load=async()=>{const season=Number(select.value||0);container.innerHTML='<p class="season-loading">Loading episodes…</p>';const data=await api(`tv/${m.id}/season/${season}?language=en-US`);const episodes=data?.episodes||[];if(!episodes.length){container.innerHTML='<p class="season-loading">No episode details are available for this season.</p>';return}container.innerHTML=episodes.map(ep=>`<article class="episode-card"><div class="episode-number">E${String(ep.episode_number).padStart(2,'0')}</div><div class="episode-copy"><strong>${esc(ep.name||`Episode ${ep.episode_number}`)}</strong><p>${esc(ep.overview||'Episode synopsis is not available.')}</p><small>${ep.runtime?esc(String(ep.runtime)+' min'):'Runtime unavailable'}${ep.air_date?' · '+esc(ep.air_date):''}</small></div><button type="button" class="episode-watch" data-watch-season="${season}" data-watch-episode="${ep.episode_number}">Watch episode ↗</button></article>`).join('');container.querySelectorAll('[data-watch-season]').forEach(button=>button.addEventListener('click',()=>go(`/watch/${m.id}?type=tv&season=${button.dataset.watchSeason}&episode=${button.dataset.watchEpisode}`)))};select.addEventListener('change',load);if(select.options.length)await load();else container.innerHTML='<p class="season-loading">Season information is not available for this series.</p>'}
-  function brandPlayerLoader(){return `<div class="player-brand-loader" id="playerBrandLoader" role="status" aria-live="polite"><div class="player-brand-orbit"><img src="/favicon.svg" alt=""><i></i></div><strong>RAPIFLIX — Loading Stream...</strong></div>`}
   function watchView(m){
     const source=playbackSource(m);
     const peerTubeStatus=source?.peerTube?'<div class="peer-tube-status" id="providerPlaybackStatus" role="status" aria-live="polite">Connecting to PeerTube…</div>':'';
@@ -75,10 +112,10 @@
       ?source.type==='hls'
         ?`<video id="video" controls playsinline poster="${esc(img(m.backdrop||m.poster,'original'))}"></video>`
         :source.mode==='iframe'
-          ?`${brandPlayerLoader()}<iframe sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock allow-orientation-lock allow-modals" ${source.peerTube?'data-peer-tube-player="true" ':''}src="${esc(source.url)}" title="${esc(m.title)} player" loading="eager" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>${peerTubeStatus}`
+          ?`<iframe sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock allow-orientation-lock" referrerpolicy="strict-origin-when-cross-origin" ${source.peerTube?'data-peer-tube-player="true" ':''}src="${esc(source.url)}" title="${esc(m.title)} player" loading="eager" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>${peerTubeStatus}`
           :`<video id="video" controls playsinline poster="${esc(img(m.backdrop||m.poster,'original'))}" src="${esc(source.url)}"></video>`
       :`<div class="no-source"><span class="play-orb">▶</span><span class="eyebrow">OFFICIAL VIEWING ONLY</span><h1>${esc(m.title)}</h1><p>Playback is available when an authorized source is configured for this title.</p><a class="primary-button" rel="noreferrer" href="https://www.themoviedb.org/${m.type==='tv'?'tv':'movie'}/${m.id}/watch">Find official options ↗</a></div>`;
-    return `<section class="watch-page"><div class="watch-top"><a href="/title/${m.id}?type=${m.type}" data-link>← Back to ${esc(m.title)}</a><span>RAPIFLIX / WATCH ROOM</span></div><div class="watch-layout"><div class="player-stage" id="playerStage">${playerMarkup}</div><aside class="watch-sidebar"><span class="eyebrow">NOW PLAYING</span><h1>${esc(m.title)}</h1><p>${esc(m.overview)}</p><div class="watch-sidebar-facts"><span><small>Year</small><b>${m.year||'—'}</b></span><span><small>Rating</small><b>★ ${m.rating?m.rating.toFixed(1):'—'}</b></span><span><small>Length</small><b>${esc(m.runtime)}</b></span></div><a class="ghost-button" href="/title/${m.id}?type=${m.type}" data-link>See full details ↗</a><a class="ghost-button" href="https://www.themoviedb.org/${m.type==='tv'?'tv':'movie'}/${m.id}/watch" target="_blank" rel="noreferrer">Official viewing options ↗</a></aside></div></section>`;
+    return `<section class="watch-page"><div class="watch-top"><a href="/title/${m.id}?type=${m.type}" data-link>← Back to ${esc(m.title)}</a><span>RAPIFLIX / WATCH ROOM</span></div><div class="watch-layout"><div class="player-stage" id="playerStage">${playerMarkup}</div><aside class="watch-sidebar"><span class="eyebrow">NOW PLAYING</span><h1>${esc(m.title)}</h1><p>${esc(m.overview)}</p><div class="watch-sidebar-facts"><span><small>Year</small><b>${m.year||'—'}</b></span><span><small>Rating</small><b>★ ${m.rating?m.rating.toFixed(1):'—'}</b></span><span><small>Length</small><b>${esc(m.runtime)}</b></span></div><a class="ghost-button" href="/title/${m.id}?type=${m.type}" data-link>See full details ↗</a><a class="ghost-button" href="https://www.themoviedb.org/${m.type==='tv'?'tv':'movie'}/${m.id}/watch" rel="noreferrer">Official viewing options ↗</a></aside></div></section>`;
   }
   async function render(){const r=route();state.active=r.page;setActive(r.page);document.body.dataset.page=r.page;if(r.page==='movies'&&!state.movieRangeLoaded)await loadMovieRange();if(r.page==='series'&&!state.seriesPage)await loadSeriesPage();if(r.page==='anime'&&!state.animePage)await loadAnimePage();if(r.page==='new'&&(!state.newMoviesPage||!state.newSeriesPage))await Promise.all([state.newMoviesPage?Promise.resolve(true):loadNewMoviesPage(),state.newSeriesPage?Promise.resolve(true):loadNewSeriesPage()]);if(r.page==='search')await searchCatalog(r.query);let html='',m=null;if(r.page==='home')html=homeView();else if(['movies','series','anime'].includes(r.page))html=listingView(r.page,r.genre);else if(r.page==='new')html=newReleasesView();else if(r.page==='search')html=searchView(r.query);else {m=await titleData(r.id,r.type);if(m&&r.page==='watch'){const params=new URLSearchParams(location.search);m.season=Number(params.get('season')||1);m.episode=Number(params.get('episode')||1)}html=m?(r.page==='title'?titleView(m):watchView(m)):`<section class="error-page"><span class="eyebrow">404 / STORY NOT FOUND</span><h1>That reel is missing.</h1><a class="primary-button" href="/" data-link>Return home</a></section>`}app.innerHTML=html;document.title=r.page==='home'?'Rapiflix — Stay for the story':`Rapiflix — ${r.page==='title'||r.page==='watch'?(html.match(/<h1>(.*?)<\/h1>/)?.[1]||'Title') : r.page}`;linkHandlers();bindCards();if(r.page==='watch'&&m)setupPlayer(m);if(r.page==='title'&&m?.type==='tv')setupSeasonBrowser(m);app.focus({preventScroll:true});updateBackdrop()}
   function bindCards(){document.querySelectorAll('[data-open]').forEach(el=>el.addEventListener('click',e=>{if(e.target.closest('[data-save]'))return;go(`/title/${el.dataset.open}?type=${el.dataset.type||'movie'}`)}));document.querySelectorAll('[data-save]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();const id=String(b.dataset.save);state.favorites.has(id)?state.favorites.delete(id):state.favorites.add(id);localStorage.setItem('rapiflix-favorites',JSON.stringify([...state.favorites]));toast(state.favorites.has(id)?'Saved to your list':'Removed from your list');render()}));document.querySelectorAll('[data-sort]').forEach(button=>button.addEventListener('click',()=>{state.sortMode=button.dataset.sort==='rating'?'rating':'curated';render()}));$('#app').querySelector('[data-load-more]')?.addEventListener('click',async e=>{e.currentTarget.disabled=true;await loadMovieRange(state.movieRangePage+1,true);render()});$('#app').querySelector('[data-load-more-series]')?.addEventListener('click',async e=>{e.currentTarget.disabled=true;await loadSeriesPage(state.seriesPage+1,true);render()});$('#app').querySelector('[data-load-more-anime]')?.addEventListener('click',async e=>{e.currentTarget.disabled=true;await loadAnimePage(state.animePage+1,true);render()});$('#app').querySelector('[data-load-more-new-movies]')?.addEventListener('click',async e=>{e.currentTarget.disabled=true;await loadNewMoviesPage(state.newMoviesPage+1,true);render()});$('#app').querySelector('[data-load-more-new-series]')?.addEventListener('click',async e=>{e.currentTarget.disabled=true;await loadNewSeriesPage(state.newSeriesPage+1,true);render()})}
@@ -97,29 +134,92 @@
   }
   async function setupPlayer(m){
     const source=playbackSource(m);
-    if(source?.type==='hls'&&window.Hls&&$('#video')){const hls=new Hls();hls.loadSource(source.url);hls.attachMedia($('#video'))}
+    const video=$('#video');
+    if(video&&source?.type==='hls'){
+      if(video.canPlayType('application/vnd.apple.mpegurl')){
+        video.src=source.url;
+      }else if(window.Hls?.isSupported()){
+        const hls=new window.Hls();
+        hls.loadSource(source.url);
+        hls.attachMedia(video);
+      }else{
+        const message=document.createElement('p');
+        message.className='player-error';
+        message.textContent='This browser cannot play the configured HLS stream.';
+        $('#playerStage')?.append(message);
+      }
+    }
     const frame=$('#playerStage iframe');
-    const loader=$('#playerBrandLoader');
-    if(frame&&loader){let hidden=false;const hide=()=>{if(hidden)return;hidden=true;loader.classList.add('is-hidden');setTimeout(()=>loader.remove(),650)};frame.addEventListener('load',()=>setTimeout(hide,1500),{once:true});setTimeout(hide,5200)}
     if(source?.peerTube&&frame){
       const status=$('#providerPlaybackStatus');
       const setStatus=value=>{if(status)status.textContent=value};
       try{
-        await Promise.race([loadPeerTubeEmbedApi(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('PeerTube API timeout')),12000))]);
+        await Promise.race([
+          loadPeerTubeEmbedApi(),
+          new Promise((_,reject)=>setTimeout(()=>reject(new Error('PeerTube API timeout')),12000))
+        ]);
         const player=new window.PeerTubePlayer(frame);
-        await Promise.race([player.ready,new Promise((_,reject)=>setTimeout(()=>reject(new Error('PeerTube player timeout')),15000))]);
+        await Promise.race([
+          player.ready,
+          new Promise((_,reject)=>setTimeout(()=>reject(new Error('PeerTube player timeout')),15000))
+        ]);
         setStatus('PeerTube player connected. Press play to verify the stream.');
         player.addEventListener('playbackStatusUpdate',event=>{
           if(event?.playbackState==='playing')setStatus('Playback confirmed · PeerTube is streaming');
           else if(event?.playbackState==='paused')setStatus('PeerTube connected · playback paused');
           else if(event?.playbackState==='ended')setStatus('Playback finished');
         });
-      }catch(error){setStatus('PeerTube could not initialize this video. Check its public status and embed permissions.')}
+      }catch(_){
+        setStatus('PeerTube could not initialize this video. Check its public status and embed permissions.');
+      }
     }
   }
   function updateBackdrop(){const a=state.catalog[0],b=state.catalog[1];const root=document.documentElement;if(a?.backdrop)root.style.setProperty('--back-a',`url('${img(a.backdrop,'w1280')}')`);if(b?.backdrop)root.style.setProperty('--back-b',`url('${img(b.backdrop,'w1280')}')`)}
   function suggestionMarkup(items){const box=$('#searchSuggestions');if(!box)return;box.innerHTML=items.map((m,i)=>`<button class="search-suggestion" type="button" role="option" data-suggestion-index="${i}" data-suggestion-id="${m.id}" data-suggestion-type="${m.type}"><img src="${esc(img(m.poster,'w92'))}" alt=""><span><strong>${esc(m.title)}</strong><small>${m.type==='tv'?'Series':'Movie'}${m.year?` · ${m.year}`:''}</small></span><b>↗</b></button>`).join('');box.hidden=!items.length;box.querySelectorAll('[data-suggestion-id]').forEach(button=>button.addEventListener('click',()=>{const item=items[Number(button.dataset.suggestionIndex)];if(item&&!state.searchResults.some(x=>String(x.id)===String(item.id)))state.searchResults.push(item);box.hidden=true;go(`/title/${item.id}?type=${item.type}`)}));}
   async function updateSuggestions(query){const q=String(query||'').trim();const box=$('#searchSuggestions');if(!box)return;if(q.length<2){box.hidden=true;box.innerHTML='';return}const local=[...state.catalog,...fallback].filter((m,i,a)=>m.title.toLowerCase().includes(q.toLowerCase())&&a.findIndex(x=>x.id===m.id)===i).slice(0,5);suggestionMarkup(local);const data=await api(`search/multi?query=${encodeURIComponent(q)}&include_adult=false&page=1`);const remote=(data?.results||[]).filter(x=>x.media_type==='movie'||x.media_type==='tv').map(x=>normalize(x,x.media_type==='tv'?'tv':'movie')).filter(x=>x.poster);const merged=[...local,...remote].filter((m,i,a)=>a.findIndex(x=>x.id===m.id)===i).slice(0,6);suggestionMarkup(merged);}
-  async function init(){await loadStreams();updateBackdrop();$('#themeToggle')?.addEventListener('click',()=>{const next=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=next;localStorage.setItem('rapiflix-theme',next)});$('#menuButton')?.addEventListener('click',()=>document.querySelector('.main-nav')?.classList.toggle('open'));const search=$('#searchInput');let suggestTimer=0;search?.addEventListener('input',()=>{clearTimeout(suggestTimer);suggestTimer=setTimeout(()=>updateSuggestions(search.value),180)});search?.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#searchSuggestions').hidden=true}if(e.key==='Enter'&&search.value.trim()){e.preventDefault();$('#searchSuggestions').hidden=true;go('/search?q='+encodeURIComponent(search.value.trim()))}});document.addEventListener('click',e=>{if(!e.target.closest('.search-box-wrap')){$('#searchSuggestions')?.setAttribute('hidden','')}});addEventListener('popstate',render);Promise.all([loadCollection('trending/movie/week').then(()=>{state.categories.trending=state.catalog.slice(0,8)}),loadSeriesPage(1,false),loadCategory('comedy','discover/movie?with_genres=35&sort_by=popularity.desc'),loadCategory('horror','discover/movie?with_genres=27&sort_by=popularity.desc'),loadAnimePage(1,false)]).finally(render);}
+  async function init(){
+    updateBackdrop();
+    $('#themeToggle')?.addEventListener('click',()=>{
+      const next=document.documentElement.dataset.theme==='dark'?'light':'dark';
+      document.documentElement.dataset.theme=next;
+      try{localStorage.setItem('rapiflix-theme',next)}catch(_){}
+    });
+    $('#menuButton')?.addEventListener('click',()=>document.querySelector('.main-nav')?.classList.toggle('open'));
+    const search=$('#searchInput');
+    let suggestTimer=0;
+    search?.addEventListener('input',()=>{
+      clearTimeout(suggestTimer);
+      suggestTimer=setTimeout(()=>updateSuggestions(search.value),180);
+    });
+    search?.addEventListener('keydown',e=>{
+      if(e.key==='Escape')$('#searchSuggestions').hidden=true;
+      if(e.key==='Enter'&&search.value.trim()){
+        e.preventDefault();
+        $('#searchSuggestions').hidden=true;
+        go('/search?q='+encodeURIComponent(search.value.trim()));
+      }
+    });
+    document.addEventListener('click',e=>{
+      if(!e.target.closest('.search-box-wrap'))$('#searchSuggestions')?.setAttribute('hidden','');
+    });
+    addEventListener('popstate',render);
+
+    // Paint the local catalogue immediately; network data enriches it afterward.
+    render();
+    loadStreams().then(()=>{
+      if(route().page==='watch')render();
+    });
+    Promise.all([
+      loadCollection('trending/movie/week').then(()=>{
+        state.categories.trending=state.catalog.slice(0,8);
+      }),
+      loadCategory('comedy','discover/movie?with_genres=35&sort_by=popularity.desc'),
+      loadCategory('horror','discover/movie?with_genres=27&sort_by=popularity.desc'),
+      loadAnimePage(1,false)
+    ]).then(()=>{
+      updateBackdrop();
+      if(route().page==='home')render();
+    });
+  }
   addEventListener('DOMContentLoaded',init);
 })();
