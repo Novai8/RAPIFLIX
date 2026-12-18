@@ -189,3 +189,13 @@ test('health endpoint remains a JSON health check', () => {
   assert.match(health, /service: "rapiflix-api"/);
   assert.match(health, /Content-Type/);
 });
+
+
+test('restricted iframe embeds expose a separate RapiFlix fullscreen action', async () => {
+  const app = await readFile(new URL('../app.js', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+  assert.match(app, /Open RapiFlix fullscreen/);
+  assert.match(app, /Fullscreen the RapiFlix stage, not the provider's internal player/);
+  assert.match(app, /frame\?\.requestFullscreen/);
+  assert.match(css, /\.player-fullscreen-label/);
+});

@@ -115,7 +115,7 @@
           ?`<iframe sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock allow-orientation-lock" referrerpolicy="strict-origin-when-cross-origin" ${source.peerTube?'data-peer-tube-player="true" ':''}src="${esc(source.url)}" title="${esc(m.title)} player" loading="eager" allow="autoplay; encrypted-media; fullscreen *; picture-in-picture" allowfullscreen></iframe>${peerTubeStatus}`
           :`<video id="video" controls playsinline poster="${esc(img(m.backdrop||m.poster,'original'))}" src="${esc(source.url)}"></video>`
       :`<div class="no-source"><span class="play-orb">▶</span><span class="eyebrow">OFFICIAL VIEWING ONLY</span><h1>${esc(m.title)}</h1><p>Playback is available when an authorized source is configured for this title.</p><a class="primary-button" rel="noreferrer" href="https://www.themoviedb.org/${m.type==='tv'?'tv':'movie'}/${m.id}/watch">Find official options ↗</a></div>`;
-    const fullscreenButton=source?.url?'<button class="player-fullscreen" id="playerFullscreen" type="button" aria-label="Enter fullscreen" title="Enter fullscreen">⛶</button>':'';
+    const fullscreenButton=source?.url?'<button class="player-fullscreen" id="playerFullscreen" type="button" aria-label="Open RapiFlix fullscreen" title="Open RapiFlix fullscreen"><span aria-hidden="true">⛶</span><span class="player-fullscreen-label">Fullscreen</span></button>':'';
     return `<section class="watch-page"><div class="watch-top"><a href="/title/${m.id}?type=${m.type}" data-link>← Back to ${esc(m.title)}</a><span>RAPIFLIX / WATCH ROOM</span></div><div class="watch-layout"><div class="player-stage" id="playerStage">${playerMarkup}${fullscreenButton}</div><aside class="watch-sidebar"><span class="eyebrow">NOW PLAYING</span><h1>${esc(m.title)}</h1><p>${esc(m.overview)}</p><div class="watch-sidebar-facts"><span><small>Year</small><b>${m.year||'—'}</b></span><span><small>Rating</small><b>★ ${m.rating?m.rating.toFixed(1):'—'}</b></span><span><small>Length</small><b>${esc(m.runtime)}</b></span></div><a class="ghost-button" href="/title/${m.id}?type=${m.type}" data-link>See full details ↗</a><a class="ghost-button" href="https://www.themoviedb.org/${m.type==='tv'?'tv':'movie'}/${m.id}/watch" rel="noreferrer">Official viewing options ↗</a></aside></div></section>`;
   }
   async function render(){const r=route();state.active=r.page;setActive(r.page);document.body.dataset.page=r.page;if(r.page==='movies'&&!state.movieRangeLoaded)await loadMovieRange();if(r.page==='series'&&!state.seriesPage)await loadSeriesPage();if(r.page==='anime'&&!state.animePage)await loadAnimePage();if(r.page==='new'&&(!state.newMoviesPage||!state.newSeriesPage))await Promise.all([state.newMoviesPage?Promise.resolve(true):loadNewMoviesPage(),state.newSeriesPage?Promise.resolve(true):loadNewSeriesPage()]);if(r.page==='search')await searchCatalog(r.query);let html='',m=null;if(r.page==='home')html=homeView();else if(['movies','series','anime'].includes(r.page))html=listingView(r.page,r.genre);else if(r.page==='new')html=newReleasesView();else if(r.page==='search')html=searchView(r.query);else {m=await titleData(r.id,r.type);if(m&&r.page==='watch'){const params=new URLSearchParams(location.search);m.season=Number(params.get('season')||1);m.episode=Number(params.get('episode')||1)}html=m?(r.page==='title'?titleView(m):watchView(m)):`<section class="error-page"><span class="eyebrow">404 / STORY NOT FOUND</span><h1>That reel is missing.</h1><a class="primary-button" href="/" data-link>Return home</a></section>`}app.innerHTML=html;document.title=r.page==='home'?'Rapiflix — Stay for the story':`Rapiflix — ${r.page==='title'||r.page==='watch'?(html.match(/<h1>(.*?)<\/h1>/)?.[1]||'Title') : r.page}`;linkHandlers();bindCards();if(r.page==='watch'&&m)setupPlayer(m);if(r.page==='title'&&m?.type==='tv')setupSeasonBrowser(m);app.focus({preventScroll:true});updateBackdrop()}
@@ -137,11 +137,12 @@
     const stage=$('#playerStage');
     const button=$('#playerFullscreen');
     if(!stage||!button)return;
+    const frame=stage.querySelector('iframe');
     const update=()=>{
-      const active=document.fullscreenElement===stage||document.webkitFullscreenElement===stage;
-      button.textContent=active?'⤢':'⛶';
-      button.setAttribute('aria-label',active?'Exit fullscreen':'Enter fullscreen');
-      button.title=active?'Exit fullscreen':'Enter fullscreen';
+      const active=document.fullscreenElement===stage||document.webkitFullscreenElement===stage||document.fullscreenElement===frame||document.webkitFullscreenElement===frame;
+      button.innerHTML=active?'<span aria-hidden="true">⤢</span><span class="player-fullscreen-label">Exit fullscreen</span>':'<span aria-hidden="true">⛶</span><span class="player-fullscreen-label">Fullscreen</span>';
+      button.setAttribute('aria-label',active?'Exit fullscreen':'Open RapiFlix fullscreen');
+      button.title=active?'Exit fullscreen':'Open RapiFlix fullscreen';
     };
     const toggle=async()=>{
       try{
@@ -150,14 +151,35 @@
           else if(document.webkitExitFullscreen)document.webkitExitFullscreen();
           return;
         }
-        if(stage.requestFullscreen)await stage.requestFullscreen({navigationUI:'hide'});
-        else if(stage.webkitRequestFullscreen)stage.webkitRequestFullscreen();
-        else {
+        // Fullscreen the RapiFlix stage, not the provider's internal player.
+        // This bypasses providers that disable their own embedded fullscreen control.
+        if(stage.requestFullscreen){
+          await stage.requestFullscreen({navigationUI:'hide'});
+          return;
+        }
+        if(stage.webkitRequestFullscreen){
+          stage.webkitRequestFullscreen();
+          return;
+        }
+        if(frame?.requestFullscreen){
+          await frame.requestFullscreen({navigationUI:'hide'});
+          return;
+        }
+        const video=stage.querySelector('video');
+        if(video?.webkitEnterFullscreen){
+          video.webkitEnterFullscreen();
+          return;
+        }
+        throw new Error('Fullscreen API unavailable');
+      }catch(error){
+        // Some browsers reject fullscreen on a wrapper but permit it on the iframe.
+        try{
+          if(frame?.requestFullscreen){await frame.requestFullscreen({navigationUI:'hide'});return;}
           const video=stage.querySelector('video');
           if(video?.webkitEnterFullscreen){video.webkitEnterFullscreen();return;}
-          throw new Error('Fullscreen API unavailable');
-        }
-      }catch(_){toast('Fullscreen could not start. Try the video player’s own fullscreen control.');}
+        }catch(_){}
+        toast('Your browser blocked fullscreen for this stream. Try opening the stream in a new tab.');
+      }
     };
     button.addEventListener('click',toggle);
     document.onfullscreenchange=update;
