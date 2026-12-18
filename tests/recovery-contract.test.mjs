@@ -68,8 +68,8 @@ test('VidCore remains the configured authorized movie and TV provider', () => {
   assert.match(app, /function providerEmbed\(m\)/);
   assert.match(app, /isVidCoreSource/);
   assert.match(app, /return providerEmbed\(m\)\|\|configured/);
-  assert.match(app, /embed\/movie\/\{tmdb_id\}/);
-  assert.match(app, /embed\/tv\/\{tmdb_id\}\/\{season\}\/\{episode\}/);
+  assert.match(streams, /https:\/\/vidcore\.org\/embed\/movie\/\{tmdb_id\}/);
+  assert.match(streams, /https:\/\/vidcore\.org\/embed\/tv\/\{tmdb_id\}\/\{season\}\/\{episode\}/);
 });
 
 test('provider iframe blocks new tabs, popups, and top-level navigation', () => {
