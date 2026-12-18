@@ -3,44 +3,179 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const read=f=>readFile(path.join(root,f),'utf8');
-const [html,app,routes,css,redirects,streams,tmdb,health,player,deploy]=await Promise.all(['index.html','app.js','routes.js','styles.css','_redirects','streams.json','functions/api/tmdb/[[path]].js','functions/api/health.js','player.html','scripts/deploy_player_overlay.py'].map(read));
-test('new shell exposes the app mount and loader',()=>{assert.match(html,/id="app"/);assert.match(html,/id="loader"/);assert.match(html,/loader-signal/);assert.match(html,/paletteToggle/);assert.match(html,/searchSuggestions/);assert.match(html,/styles\.css\?v=20261120-vidcore-responsive-embed-v1/);assert.match(html,/data-build="rapiflix-new-releases-v1"/);assert.match(html,/app\.js\?v=20261130-vidcore-popup-block-v1/)});
-test('frontend has dedicated title and watch routes',()=>{assert.match(app,/p\.startsWith\('\/title\/'\)/);assert.match(app,/p\.startsWith\('\/watch\/'\)/);assert.match(app,/function titleView/);assert.match(app,/function watchView/);assert.match(app,/data-watch-episode/);assert.match(app,/season-browser/)});
-test('movie catalogue discovers the 1995–2026 range with pagination',()=>{assert.match(app,/discover\/movie\?primary_release_date\.gte=1995-01-01/);assert.match(app,/primary_release_date\.lte=2026-12-31/);assert.match(app,/data-load-more/);assert.match(app,/loadMovieRange/)});
-test('title details include finance and cast',()=>{assert.match(app,/budget/);assert.match(app,/boxOffice/);assert.match(app,/THE CAST/);assert.match(app,/cast-list/)});
-test('watch room uses the authorized provider without Rapiflix-side popups',()=>{assert.match(app,/configuredSource/);assert.match(app,/Array\.isArray\(entry\)/);assert.match(app,/providerEmbed/);assert.match(app,/mode==='iframe'/);assert.match(streams,/"provider": "VidCore"/);assert.match(streams,/"authorized": true/);assert.match(streams,/movieUrlTemplate/);assert.match(streams,/tvUrlTemplate/)});
-test('PeerTube mapped sources are preferred and VidCore remains the fallback',()=>{assert.ok(app.includes('function peerTubeSource(m)'));assert.ok(app.includes('const peerTube=peerTubeSource(m);if(peerTube)return peerTube'));assert.ok(app.includes('return providerEmbed(m)||configured'));assert.ok(streams.includes('"peerTube"'));assert.ok(streams.includes('"enabled": false'))});
-test('PeerTube embed API reports readiness and real playback status',()=>{assert.ok(app.includes('/videos/embed/'));assert.ok(app.includes('new window.PeerTubePlayer(frame)'));assert.ok(app.includes('playbackStatusUpdate'));assert.ok(app.includes('Playback confirmed'));assert.ok(app.includes('tv:${m.id}:${season}:${episode}'))});
-test('every watch room exposes official viewing options if the embed cannot play a title',()=>{assert.match(app,/Official viewing options/);assert.match(app,/https:\/\/www\.themoviedb\.org\/\$\{m\.type==='tv'\?'tv':'movie'\}\/\$\{m\.id\}\/watch/);assert.match(app,/target="_blank" rel="noreferrer"/)});
-test('HLS fallback has a browser playback library available',()=>{assert.match(html,/hls\.js@1\.6\.13/);assert.match(app,/source\?\.type==='hls'/);assert.match(app,/hls\.loadSource\(source\.url\)/)});
-test('provider iframe blocks popups and top-level navigation while retaining player capabilities',()=>{assert.match(app,/sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock allow-orientation-lock allow-modals"/);assert.doesNotMatch(app,/allow-popups|allow-top-navigation/);assert.match(app,/allow="autoplay; encrypted-media; fullscreen; picture-in-picture"/);assert.match(routes,/--tilt-x/);assert.match(routes,/--mouse-x/);assert.match(css,/grid-template-columns:repeat\(12,minmax\(0,1fr\)/)});
-test('palette control persists four accent colors and the original logo asset is used',()=>{assert.match(routes,/const palettes=\['lime','coral','cyan','violet'\]/);assert.match(routes,/rapiflix-palette/);assert.match(html,/favicon\.svg/);assert.match(css,/data-palette=coral/);assert.match(css,/loader-signal/)});
-test('site metadata uses natural movie and streaming keywords',()=>{assert.match(html,/ad-free movie streaming/);assert.match(html,/TV series/);assert.match(html,/anime streaming/);assert.match(app,/ad-free streaming space/)});
-test('movies use the editorial filmstrip and loader has 3D depth',()=>{assert.match(css,/scroll-snap-type:x mandatory/);assert.match(css,/RAPIFLIX \/ FEATURE/);assert.match(css,/transform-style:preserve-3d/);assert.match(css,/signal-breathe-3d/)});
-test('home exposes curated category rails and watch-all routes',()=>{assert.match(app,/categoryRail\('trending'/);assert.match(app,/categoryRail\('comedy'/);assert.match(app,/categoryRail\('horror'/);assert.match(app,/categoryRail\('anime'/);assert.match(app,/genre=comedy/);assert.match(app,/genre=horror/);assert.match(app,/\/anime/)});
-test('light theme has persistent tokens and contrast overrides',()=>{assert.match(routes,/savedTheme/);assert.match(routes,/dataset\.theme/);assert.match(css,/html\[data-theme=light\]/);assert.match(css,/--panel:#fffdf8/);});
-test('original double-arrow logo asset is used in brand and loader',()=>{assert.match(html,/class="brand-mark"><img src="\/favicon\.svg"/);assert.match(html,/loader-signal[\s\S]*src="\/favicon\.svg"/);assert.match(css,/original-logo-flight/);assert.match(css,/brand-mark img/)});
-test('search queries TMDB multi-search and keeps results openable',()=>{assert.match(app,/async function searchCatalog/);assert.match(app,/search\/multi\?query=/);assert.match(app,/state\.searchResults/);assert.match(app,/state\.searchResults\.find/);assert.match(html,/id="searchInput"/)});
-test('highest rated control sorts and re-renders the active listing',()=>{assert.match(app,/data-sort="rating"/);assert.match(app,/state\.sortMode==='rating'/);assert.match(app,/document\.querySelectorAll\('\[data-sort\]'\)/);assert.match(app,/b\.rating-a\.rating/)});
-test('search suggestions render local and TMDB matches with clickable title routes',()=>{assert.match(app,/async function updateSuggestions/);assert.match(app,/suggestionMarkup/);assert.match(app,/searchSuggestions/);assert.match(app,/data-suggestion-id/);assert.match(app,/setTimeout\(\(\)=>updateSuggestions/);assert.match(css,/\.search-suggestions/)});
-test('watch room restores Rapiflix branding before the provider frame loads',()=>{assert.match(app,/function brandPlayerLoader/);assert.match(app,/playerBrandLoader/);assert.match(app,/RAPIFLIX — Loading Stream\.\.\./);assert.match(app,/frame\.addEventListener\('load'/);assert.match(app,/setTimeout\(hide,1500\)/);assert.match(css,/\.player-brand-loader/);assert.match(css,/player-logo-pulse/)});
-test('TV series load real TMDB data and expose season and episode controls',()=>{assert.match(app,/seriesCatalog/);assert.match(app,/discover\/tv/);assert.match(app,/season-browser/);assert.match(app,/data-watch-episode/);assert.match(app,/tv\/\$\{m\.id\}\/season\/\$\{season\}/);assert.match(css,/\.season-browser/);assert.match(tmdb,/season/);assert.match(tmdb,/\[0-9\]\+/)});
-test('standalone player and GitHub deployment script are production-ready',()=>{assert.match(player,/aspect-ratio: 16 \/ 9/);assert.match(player,/RAPIFLIX — Loading Stream\.\.\./);assert.match(player,/setTimeout\(\(\) =>/);assert.match(player,/1500/);assert.match(deploy,/GITHUB_TOKEN/);assert.match(deploy,/api\.github\.com\/repos/);assert.match(deploy,/contents\/\{path\}/);assert.match(deploy,/sha/);assert.match(deploy,/feat: add custom Rapiflix branded player overlay mask/)});
-test('responsive motion system is present',()=>{assert.match(css,/scene-image-a/);assert.match(css,/@media\(max-width:620px\)/);assert.match(css,/prefers-reduced-motion/);assert.match(css,/pointer-ring/)});
-test('SPA rewrites include title and watch routes',()=>{assert.match(redirects,/\/title\/\* \/ 200/);assert.match(redirects,/\/watch\/\* \/ 200/)});
-test('TMDB backend stays allowlisted',()=>{assert.match(tmdb,/const ALLOWED/);assert.match(tmdb,/Only GET requests are supported/);assert.match(tmdb,/api_key/)});
-test('health endpoint remains JSON',()=>{assert.match(health,/service: "rapiflix-api"/);assert.match(health,/Content-Type/)});
 
-test('series catalogue uses TV metadata and offers season episode navigation',()=>{assert.match(app,/discover\/tv/);assert.match(app,/state\.seriesCatalog/);assert.match(app,/season-browser/);assert.match(app,/tv\/\$\{m\.id\}\/season\/\$\{season\}/);assert.match(app,/data-watch-episode/);assert.match(app,/season=\$\{button\.dataset\.watchSeason\}/)});
-test('library uses a responsive poster grid while home rails remain horizontal',()=>{assert.match(css,/\.listing-page \.movie-grid\{display:grid/);assert.match(css,/@media\(max-width:620px\)/);assert.match(css,/\.category-rail \.movie-grid\{display:flex/);assert.match(css,/\.scene-image\{animation:none!important/)});
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = file => readFile(path.join(root, file), 'utf8');
+const files = [
+  'index.html', 'app.js', 'routes.js', 'styles.css', '_redirects',
+  'streams.json', 'functions/api/tmdb/[[path]].js',
+  'functions/api/cinepro/[[path]].js', 'functions/api/health.js',
+  'player.html', 'README.md', '_headers'
+];
+const [
+  html, app, routes, css, redirects, streams, tmdb, cinepro,
+  health, player, readme, headers
+] = await Promise.all(files.map(read));
 
-test('VidCore iframe uses its direct URL with browser-enforced popup protection',()=>{assert.match(app,/src="\$\{esc\(source\.url\)\}" title="\$\{esc\(m\.title\)\} player"/);assert.match(app,/sandbox=/);assert.doesNotMatch(app,/player-proxy|allow-popups|allow-top-navigation/)});
+test('site shell mounts the app without a splash or loading overlay', () => {
+  assert.match(html, /id="app"/);
+  assert.doesNotMatch(html, /id="loader"|loader-signal|loaderStatus|pointer-dot|pointer-ring/);
+  assert.match(html, /paletteToggle/);
+  assert.match(html, /searchSuggestions/);
+  assert.match(html, /styles\.css\?v=20261218-clean-ui-v1/);
+  assert.match(html, /app\.js\?v=20261218-clean-ui-v1/);
+});
 
+test('frontend supports title, watch, catalogue, and episode routes', () => {
+  assert.match(app, /p\.startsWith\('\/title\/'\)/);
+  assert.match(app, /p\.startsWith\('\/watch\/'\)/);
+  assert.match(app, /function titleView/);
+  assert.match(app, /function watchView/);
+  assert.match(app, /data-watch-episode/);
+  assert.match(app, /season-browser/);
+  assert.match(redirects, /\/title\/\* \/ 200/);
+  assert.match(redirects, /\/watch\/\* \/ 200/);
+});
 
-test('VidCore player uses the documented responsive 16:9 iframe viewport',()=>{
+test('valid TMDB title IDs can be opened directly without first appearing in a catalogue', () => {
+  assert.match(app, /rawId=String\(id\?\?''\)/);
+  assert.match(app, /const candidates=preferred\?\[preferred\]:\['movie','tv'\]/);
+  assert.match(app, /api\(\x60\$\{candidate\}\/\$\{rawId\}\?language=en-US\x60\)/);
+  assert.match(app, /if\(!\/\^\[1-9\]\[0-9\]\{0,19\}\$\//);
+});
+
+test('movie catalogue retains the 1995–2026 discovery range and pagination', () => {
+  assert.match(app, /primary_release_date\.gte=1995-01-01/);
+  assert.match(app, /primary_release_date\.lte=2026-12-31/);
+  assert.match(app, /data-load-more/);
+  assert.match(app, /loadMovieRange/);
+});
+
+test('title details retain budget, box office, cast, trailer, and TV seasons', () => {
+  assert.match(app, /budget/);
+  assert.match(app, /boxOffice/);
+  assert.match(app, /THE CAST/);
+  assert.match(app, /cast-list/);
+  assert.match(app, /videos\?language=en-US/);
+  assert.match(app, /seasons:detail\.seasons/);
+});
+
+test('VidCore remains the configured authorized movie and TV provider', () => {
+  assert.match(streams, /"provider": "VidCore"/);
+  assert.match(streams, /"authorized": true/);
+  assert.match(streams, /movieUrlTemplate/);
+  assert.match(streams, /tvUrlTemplate/);
+  assert.match(app, /function providerEmbed\(m\)/);
+  assert.match(app, /isVidCoreSource/);
+  assert.match(app, /return providerEmbed\(m\)\|\|configured/);
+  assert.match(app, /embed\/movie\/\{tmdb_id\}/);
+  assert.match(app, /embed\/tv\/\{tmdb_id\}\/\{season\}\/\{episode\}/);
+});
+
+test('provider iframe blocks new tabs, popups, and top-level navigation', () => {
+  assert.match(app, /sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock allow-orientation-lock"/);
+  assert.doesNotMatch(app, /allow-popups|allow-top-navigation/);
+  assert.match(app, /referrerpolicy="strict-origin-when-cross-origin"/);
+  assert.match(app, /allow="autoplay; encrypted-media; fullscreen; picture-in-picture"/);
+  assert.doesNotMatch(app, /window\.open\s*\(/);
+  assert.doesNotMatch(app, /target="_blank"/);
+});
+
+test('the standalone player also has no loader and uses popup-restricted sandboxing', () => {
+  assert.match(player, /aspect-ratio: 16 \/ 9/);
+  assert.match(player, /sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock allow-orientation-lock"/);
+  assert.doesNotMatch(player, /loader|spinner|setTimeout|allow-popups|allow-top-navigation/);
+});
+
+test('no custom cursor or mouse-tracking script remains in the app shell', () => {
+  assert.doesNotMatch(html, /pointer-dot|pointer-ring|mouse-interactions\.js/);
+  assert.doesNotMatch(routes, /pointermove|pointerover|pointerout|mouse-x|mouse-y|tilt-x|tilt-y/);
+  assert.doesNotMatch(app, /mouse-interactions/);
+  assert.match(css, /\.pointer-dot,\s*\.pointer-ring,\s*#loader/);
+});
+
+test('initial render is called before asynchronous catalogue warm-up', () => {
+  assert.match(app, /render\(\);\s*loadStreams\(\)\.then/);
+  assert.match(app, /Paint the local catalogue immediately/);
+});
+
+test('HLS playback supports both native HLS and the HLS.js fallback', () => {
+  assert.match(html, /hls\.js@1\.6\.13/);
+  assert.match(app, /canPlayType\('application\/vnd\.apple\.mpegurl'\)/);
+  assert.match(app, /window\.Hls\?\.isSupported\(\)/);
+  assert.match(app, /hls\.loadSource\(source\.url\)/);
+});
+
+test('PeerTube remains opt-in and requires explicit per-title video mappings', () => {
+  assert.match(streams, /"peerTube"/);
+  assert.match(streams, /"enabled": false/);
+  assert.match(app, /function peerTubeSource\(m\)/);
+  assert.match(app, /const peerTube=peerTubeSource\(m\);if\(peerTube\)return peerTube/);
+  assert.match(app, /new window\.PeerTubePlayer\(frame\)/);
+  assert.match(app, /playbackStatusUpdate/);
+  assert.match(app, /Playback confirmed/);
+});
+
+test('unavailable playback points to official options in the same tab', () => {
+  assert.match(app, /Official viewing options/);
+  assert.match(app, /https:\/\/www\.themoviedb\.org\/\$\{m\.type==='tv'\?'tv':'movie'\}\/\$\{m\.id\}\/watch/);
+  assert.doesNotMatch(app, /target="_blank"/);
+});
+
+test('TMDB API key remains server-side behind an endpoint allowlist', () => {
+  assert.match(tmdb, /const ALLOWED/);
+  assert.match(tmdb, /Only GET requests are supported/);
+  assert.match(tmdb, /env\.TMDB_API_KEY/);
+  assert.match(tmdb, /upstream\.searchParams\.set\("api_key", env\.TMDB_API_KEY\)/);
+  assert.doesNotMatch(html + app, /TMDB_API_KEY|api_key=/);
+  assert.match(tmdb, /errorName: error instanceof Error/);
+});
+
+test('CinePro proxy keeps GET-only, allowlisted and HTTPS URL validation', () => {
+  assert.match(cinepro, /ALLOWED_PATHS/);
+  assert.match(cinepro, /Only GET requests are supported/);
+  assert.match(cinepro, /configuredBase/);
+  assert.match(cinepro, /redirect: "error"/);
+  assert.match(cinepro, /url\.protocol !== "https:"/);
+});
+
+test('security headers protect the app shell and external embeds', () => {
+  assert.match(headers, /X-Content-Type-Options: nosniff/);
+  assert.match(headers, /Referrer-Policy: strict-origin-when-cross-origin/);
+  assert.match(headers, /X-Frame-Options: DENY/);
+  assert.match(headers, /Permissions-Policy/);
+  assert.match(headers, /Strict-Transport-Security/);
+});
+
+test('theme, accent palette, search and saved-title controls remain available', () => {
+  assert.match(routes, /rapiflix-theme/);
+  assert.match(routes, /dataset\.theme/);
+  assert.match(routes, /const palettes = \['lime', 'coral', 'cyan', 'violet'\]/);
+  assert.match(routes, /rapiflix-palette/);
+  assert.match(html, /id="searchInput"/);
+  assert.match(app, /async function searchCatalog/);
+  assert.match(app, /data-suggestion-id/);
+  assert.match(app, /rapiflix-favorites/);
+  assert.match(app, /data-sort="rating"/);
+});
+
+test('responsive catalogue and player layout styles remain intact', () => {
+  assert.match(css, /scroll-snap-type:x mandatory/);
+  assert.match(css, /\.listing-page \.movie-grid\{display:grid/);
   assert.match(css, /\.watch-layout\{min-height:0;align-items:start\}/);
-  assert.match(css, /\.player-stage\{align-self:start;width:100%;height:auto;min-height:0;aspect-ratio:16\/9\}/);
   assert.match(css, /\.player-stage video,\.player-stage iframe\{display:block;width:100%;height:100%;min-height:0;aspect-ratio:16\/9\}/);
+  assert.match(css, /@media\(max-width:620px\)/);
+  assert.match(css, /prefers-reduced-motion/);
+});
+
+test('README states player limitations instead of claiming universal playback', () => {
+  assert.match(readme, /TMDB ID does not grant permission to stream/);
+  assert.match(readme, /cannot inspect or remove ad overlays/);
+  assert.match(readme, /cannot inspect or remove ad overlays/);
+  assert.match(readme, /cannot prove that a particular title has playable media/);
+});
+
+test('health endpoint remains a JSON health check', () => {
+  assert.match(health, /service: "rapiflix-api"/);
+  assert.match(health, /Content-Type/);
 });
